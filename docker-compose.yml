@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cognoprep-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cognoprep
+      POSTGRES_PASSWORD: cognoprep
+      POSTGRES_DB: cognoprep
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cognoprep -d cognoprep"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Production-parity service — not used for day-to-day dev.
+  # Run with: docker compose --profile prod up --build
+  app:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cognoprep-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://cognoprep:cognoprep@postgres:5432/cognoprep?schema=public
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:

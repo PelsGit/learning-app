@@ -1,0 +1,102 @@
+// CognoPrep — Prisma schema (Stage 1)
+// Content-only + mock user progress. Auth added in a later stage.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  progress  UserProgress[]
+  attempts  QuizAttempt[]
+}
+
+model Exam {
+  id          String   @id @default(uuid())
+  slug        String   @unique          // e.g. "az-900"
+  code        String                    // e.g. "AZ-900"
+  title       String                    // "Microsoft Certified: Azure Fundamentals"
+  summary     String
+  studyGuideUrl String?
+  modules     Module[]
+  createdAt   DateTime @default(now())
+}
+
+model Module {
+  id        String   @id @default(uuid())
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  slug      String                       // unique within exam
+  title     String
+  summary   String
+  order     Int
+  lessons   Lesson[]
+  questions Question[]
+
+  @@unique([examId, slug])
+  @@index([examId, order])
+}
+
+model Lesson {
+  id        String   @id @default(uuid())
+  moduleId  String
+  module    Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  slug      String
+  title     String
+  order     Int
+  // Markdown/HTML content. For Stage 1 we render as plain HTML blocks from trusted seed data only.
+  bodyHtml  String
+
+  @@unique([moduleId, slug])
+  @@index([moduleId, order])
+}
+
+model Question {
+  id         String   @id @default(uuid())
+  moduleId   String
+  module     Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  prompt     String
+  explanation String
+  order      Int
+  choices    Choice[]
+
+  @@index([moduleId, order])
+}
+
+model Choice {
+  id         String   @id @default(uuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label      String
+  isCorrect  Boolean  @default(false)
+  order      Int
+
+  @@index([questionId, order])
+}
+
+model UserProgress {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId   String
+  completedAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+}
+
+model QuizAttempt {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  moduleId   String
+  score      Int       // correct answers
+  total      Int       // total questions
+  createdAt  DateTime  @default(now())
+}
